@@ -252,7 +252,8 @@
     const icon = (i) => (state.playerTypes[i] === "computer" ? '<span class="bot" title="Computer"></span>' : "");
 
     $activeName.innerHTML = icon(activeIndex) + escapeHtml(state.players[activeIndex]);
-    if (shownPlayer !== activeIndex) {
+    const swap = shownPlayer !== activeIndex;
+    if (swap) {
       shownPlayer = activeIndex;
       counters.set($activeScore, { shown: activeScore });
       $activePlayer.classList.remove("swap");
@@ -263,15 +264,27 @@
     countTo($activeScore, activeScore, "", state.turnEnding ? skin.bankDelay || 0 : 0);
     updateProgress();
 
+    // In Zugreihenfolge: Wer als Nächstes dran ist, steht vorn
+    const scrolled = swap ? 0 : $playersList.scrollLeft;
     $playersList.innerHTML = "";
-    state.players.forEach((name, i) => {
-      if (i === activeIndex) return;
+    for (let n = 1; n < state.players.length; n++) {
+      const i = (activeIndex + n) % state.players.length;
+      const name = state.players[i];
       const chip = document.createElement("div");
       chip.className = "player-chip";
       chip.style.setProperty("--p", Math.min(1, state.totalScores[i] / WIN_SCORE));
       chip.innerHTML = `<span class="chip-name">${icon(i)}${escapeHtml(name)}</span><span class="chip-score">${fmt(state.totalScores[i])}</span>`;
       $playersList.appendChild(chip);
-    });
+    }
+    $playersList.scrollLeft = scrolled;
+    updateListFade();
+  }
+
+  // Blendet die Leiste an der Seite aus, an der noch jemand steht
+  function updateListFade() {
+    const rest = $playersList.scrollWidth - $playersList.clientWidth - $playersList.scrollLeft;
+    $playersList.classList.toggle("more-left", $playersList.scrollLeft > 2);
+    $playersList.classList.toggle("more-right", rest > 2);
   }
 
   function updateProgress() {
@@ -818,16 +831,34 @@
     throwFree();
   });
 
+  $playersList.addEventListener("scroll", updateListFade, { passive: true });
+  new ResizeObserver(updateListFade).observe($playersList);
+  // Am Rechner: Mausrad scrollt seitlich, Ziehen mit der Maus auch
+  $playersList.addEventListener("wheel", (e) => {
+    if (!e.deltaX) $playersList.scrollLeft += e.deltaY;
+  }, { passive: true });
+  $playersList.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse" && e.buttons === 1) $playersList.scrollLeft -= e.movementX;
+  });
+
   document.getElementById("rules-btn").addEventListener("click", () => $rules.showModal());
   $rules.addEventListener("click", (e) => {
     if (e.target === $rules || e.target.closest("[data-close]")) $rules.close();
   });
 
   let resizeTimer = 0;
-  window.addEventListener("resize", () => {
+  const relayout = () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(layoutStage, 80);
-  });
+  };
+  window.addEventListener("resize", relayout);
+  // Mit jeder Person auf dem Startbildschirm wird der Platz für die Würfel kleiner
+  let heroHeight = 0;
+  new ResizeObserver(() => {
+    const height = $hero.clientHeight;
+    if (height && heroHeight && height !== heroHeight) relayout();
+    if (height) heroHeight = height;
+  }).observe($hero);
   // ---------- Stil wählen ----------
   // Ein Stil bringt eigene Dateien mit, deshalb lädt die Seite neu. Die Mitspielenden bleiben dabei erhalten.
   const SETUP_KEY = "macke-setup";
