@@ -36,7 +36,11 @@
   const $diceContainer = document.getElementById("dice-container");
   const $roundScore = document.getElementById("round-score");
   const $selectionScore = document.getElementById("selection-score");
-  const $currentPlayerName = document.getElementById("current-player-name");
+  const $diceArea = document.getElementById("dice-area");
+  const $tray = document.getElementById("tray");
+  const $hero = document.getElementById("hero");
+  const $winnerStage = document.getElementById("winner-stage");
+  const $rules = document.getElementById("rules");
   const $message = document.getElementById("message");
   const $rollBtn = document.getElementById("roll-btn");
   const $bankBtn = document.getElementById("bank-btn");
@@ -48,71 +52,22 @@
     return Math.floor(Math.random() * (max - min + 1)) + min;
   }
 
-  // Würfelsound: kurze "Klack"-Impulse via Web Audio API (kein Asset nötig).
-  // AudioContext wird erst bei erstem Wurf erstellt (User-Gesture-Policy).
-  let audioCtx = null;
-
-  function playDiceClick(delaySec) {
-    const t = audioCtx.currentTime + delaySec;
-    const duration = 0.03 + Math.random() * 0.02;
-
-    // Körniges Klack-Geräusch: kurzer Rausch-Burst mit Bandpass
-    const noiseLen = Math.floor(audioCtx.sampleRate * duration);
-    const buffer = audioCtx.createBuffer(1, noiseLen, audioCtx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < noiseLen; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / noiseLen);
-    }
-    const noise = audioCtx.createBufferSource();
-    noise.buffer = buffer;
-
-    const bandpass = audioCtx.createBiquadFilter();
-    bandpass.type = "bandpass";
-    bandpass.frequency.value = 2200 + Math.random() * 1800;
-    bandpass.Q.value = 0.8;
-
-    const noiseGain = audioCtx.createGain();
-    noiseGain.gain.setValueAtTime(0.7, t);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, t + duration);
-
-    noise.connect(bandpass).connect(noiseGain).connect(audioCtx.destination);
-    noise.start(t);
-    noise.stop(t + duration);
-
-    // Hoher "Klack"-Anteil: kurzer Sinus, sehr schnell fallend
-    const osc = audioCtx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(800 + Math.random() * 600, t);
-    osc.frequency.exponentialRampToValueAtTime(300, t + duration * 0.7);
-
-    const oscGain = audioCtx.createGain();
-    oscGain.gain.setValueAtTime(0.15, t);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, t + duration * 0.5);
-
-    osc.connect(oscGain).connect(audioCtx.destination);
-    osc.start(t);
-    osc.stop(t + duration);
+  // Stil (skin.js) und Würfel-Engine (dice3d.js). Ohne WebGL2 bleibt eine
+  // schlichte 2D-Ansicht der Würfel, das Spiel funktioniert weiter.
+  const skin = window.MackeSkin || {};
+  const stil = window.MackeStil || {};
+  let engine = null;
+  try {
+    engine = window.Dice3D.create(skin, document.getElementById("gl"), document.getElementById("fx"));
+  } catch (e) {
+    console.error("3D-Würfel nicht verfügbar:", e);
   }
+  if (!engine) document.body.classList.add("no-gl");
 
-  function playRollSound() {
-    try {
-      if (!audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        audioCtx = new AC();
-      }
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume();
-      }
-      // 4–6 unregelmäßige Klacks verteilt über die 600ms-Rollanimation
-      const clicks = rand(4, 6);
-      for (let i = 0; i < clicks; i++) {
-        playDiceClick((i / clicks) * 0.5 + Math.random() * 0.06);
-      }
-    } catch (e) {
-      // Sound ist optional — Spielfluss nie blockieren
-    }
-  }
+  const hook = (name, ...args) => {
+    if (engine && skin[name]) return skin[name](engine, ...args);
+  };
+  const fmt = (n) => n.toLocaleString("de-DE");
 
   function showMessage(text, type = "info") {
     $message.textContent = text;
@@ -129,6 +84,8 @@
     if (name === "setup") $setup.classList.add("active");
     if (name === "game") $game.classList.add("active");
     if (name === "winner") $winner.classList.add("active");
+    document.body.dataset.screen = name;
+    layoutStage();
   }
 
   // Score calculation for a set of dice values
@@ -186,82 +143,142 @@
     return counts;
   }
 
-  // Build DOM for a 3D die with six faces
-  function createDie(index, value) {
-    const wrapper = document.createElement("div");
-    wrapper.className = "die-wrapper";
-    wrapper.dataset.index = index;
+  // ========== DARSTELLUNG ==========
 
-    const die = document.createElement("div");
-    die.className = "die";
+  // Unsichtbare Tippflächen über den 3D-Würfeln (zugleich 2D-Ersatz ohne WebGL)
+  const dieEls = [];
+  for (let i = 0; i < DICE_COUNT; i++) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "die-wrapper";
+    el.dataset.index = i;
+    el.addEventListener("click", () => onDieClick(i));
+    $diceContainer.appendChild(el);
+    dieEls.push(el);
+  }
 
-    // Create faces in order: front(1), back(6), left(2), right(5), top(3), bottom(4)
-    const faceValues = [1, 6, 2, 5, 3, 4];
-    faceValues.forEach((faceValue) => {
-      const face = document.createElement("div");
-      face.className = `die-face face-${faceValue}`;
-      for (let p = 0; p < faceValue; p++) {
-        const pip = document.createElement("span");
-        pip.className = "pip";
-        face.appendChild(pip);
-      }
-      die.appendChild(face);
-    });
+  function currentScreen() {
+    return document.body.dataset.screen || "setup";
+  }
 
-    // Set orientation to show the current value
-    die.classList.add(`show-${value}`);
+  function layoutStage() {
+    if (!engine) return;
+    const screen = currentScreen();
+    if (screen === "game") {
+      engine.setStage({ arena: $diceContainer.getBoundingClientRect(), tray: $tray.getBoundingClientRect() });
+      renderDice();
+    } else {
+      const el = screen === "setup" ? $hero : $winnerStage;
+      engine.setStage({ arena: el.getBoundingClientRect(), maxDie: 66 });
+      throwFree(screen === "winner" ? [1, 1, 1, 1, 1, 1] : null);
+    }
+  }
 
-    wrapper.appendChild(die);
-    wrapper.addEventListener("click", () => onDieClick(index));
-    return wrapper;
+  // Freier Wurf ohne Spielbedeutung (Startbild, Siegerbild)
+  function throwFree(values) {
+    if (!engine) return;
+    engine.moodT = 0;
+    engine.roll(
+      { mode: "free", values: values || dieEls.map(() => rand(1, 6)), frozen: new Set(), selected: new Set() },
+      { instant: true }
+    );
+  }
+
+  function diceView() {
+    const fresh = state.dice.length === 0;
+    return {
+      mode: fresh ? "pile" : "slots",
+      values: fresh ? [1, 2, 3, 4, 5, 6] : state.dice.map((d) => d.value),
+      frozen: new Set(state.frozenDice),
+      selected: new Set(state.selectedDice),
+    };
   }
 
   function renderDice() {
-    $diceContainer.innerHTML = "";
-    if (state.dice.length === 0) {
-      // Render placeholder dice before first roll
-      for (let i = 0; i < DICE_COUNT; i++) {
-        const el = createDie(i, 1);
-        el.classList.add("frozen");
-        $diceContainer.appendChild(el);
-      }
-      return;
-    }
-    state.dice.forEach((d, i) => {
-      const el = createDie(i, d.value);
-      if (state.frozenDice.has(i)) {
-        el.classList.add("frozen");
-      }
-      if (state.selectedDice.has(i)) {
-        el.classList.add("selected");
-      }
-      if (d.rolling) {
-        el.querySelector(".die").classList.add("rolling");
-      }
-      $diceContainer.appendChild(el);
+    const view = diceView();
+    const isComputer = state.playerTypes[state.currentPlayerIndex] === "computer";
+    dieEls.forEach((el, i) => {
+      const frozen = state.frozenDice.has(i);
+      const selected = state.selectedDice.has(i);
+      el.classList.toggle("frozen", frozen);
+      el.classList.toggle("selected", selected);
+      el.classList.toggle("fresh", view.mode === "pile");
+      el.classList.toggle("rolling", state.isRolling && !frozen);
+      el.disabled = frozen || isComputer;
+      el.setAttribute("aria-pressed", String(selected));
+      el.setAttribute("aria-label", view.mode === "pile" ? "Würfeln" : `Würfel ${i + 1}: ${view.values[i]}${frozen ? ", rausgelegt" : ""}`);
+      if (!engine) el.dataset.value = view.values[i];
     });
+    if (engine && currentScreen() === "game" && !state.isRolling) engine.sync(view);
   }
+
+  if (engine) {
+    engine.onLayout = (i, x, y, size) => {
+      const box = $diceContainer.getBoundingClientRect();
+      const s = Math.max(size * 1.25, 40);
+      dieEls[i].style.width = dieEls[i].style.height = `${s}px`;
+      dieEls[i].style.transform = `translate(${x - box.left - s / 2}px, ${y - box.top - s / 2}px)`;
+    };
+  }
+
+  // Zahl hochzählen statt springen
+  const counters = new WeakMap();
+  function countTo(el, value, prefix = "", wait = 0) {
+    const c = counters.get(el) || { shown: 0 };
+    counters.set(el, c);
+    cancelAnimationFrame(c.raf);
+    const from = c.shown;
+    const start = performance.now() + wait;
+    const dur = Math.min(450, 160 + Math.abs(value - from) * 0.25);
+    const calm = engine ? engine.calmMotion : true;
+    const step = (now) => {
+      const k = calm ? 1 : Math.min(1, Math.max(0, (now - start) / dur));
+      c.shown = Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3)));
+      el.textContent = prefix + fmt(c.shown);
+      if (k < 1) c.raf = requestAnimationFrame(step);
+    };
+    if (from === value) el.textContent = prefix + fmt(value);
+    else step(start);
+  }
+
+  $activePlayer.innerHTML = `<div id="gauge" aria-hidden="true">${skin.gauge || ""}</div><span class="name"></span><span class="score"></span>`;
+  const $activeName = $activePlayer.querySelector(".name");
+  const $activeScore = $activePlayer.querySelector(".score");
+  let shownPlayer = -1;
 
   function updateScoreboard() {
     const activeIndex = state.currentPlayerIndex;
-    const activeName = state.players[activeIndex];
     const activeScore = state.totalScores[activeIndex];
+    const icon = (i) => (state.playerTypes[i] === "computer" ? '<span class="bot" title="Computer"></span>' : "");
 
-    $activePlayer.className = "score-card active";
-    if (activeScore >= WIN_SCORE) $activePlayer.classList.add("winner");
-    const activeIcon = state.playerTypes[activeIndex] === "computer" ? "🤖 " : "";
-    $activePlayer.innerHTML = `<span class="name">${activeIcon}${escapeHtml(activeName)}</span><span class="score">${activeScore}</span>`;
+    $activeName.innerHTML = icon(activeIndex) + escapeHtml(state.players[activeIndex]);
+    if (shownPlayer !== activeIndex) {
+      shownPlayer = activeIndex;
+      counters.set($activeScore, { shown: activeScore });
+      $activePlayer.classList.remove("swap");
+      void $activePlayer.offsetWidth;
+      $activePlayer.classList.add("swap");
+    }
+    // Beim Aufschreiben darf ein Stil die Zahl warten lassen, bis seine Chips ankommen
+    countTo($activeScore, activeScore, "", state.turnEnding ? skin.bankDelay || 0 : 0);
+    updateProgress();
 
     $playersList.innerHTML = "";
     state.players.forEach((name, i) => {
       if (i === activeIndex) return;
       const chip = document.createElement("div");
       chip.className = "player-chip";
-      if (state.totalScores[i] >= WIN_SCORE) chip.classList.add("winner");
-      const chipIcon = state.playerTypes[i] === "computer" ? "🤖 " : "";
-      chip.innerHTML = `<span class="chip-name">${chipIcon}${escapeHtml(name)}</span><span class="chip-score">${state.totalScores[i]}</span>`;
+      chip.style.setProperty("--p", Math.min(1, state.totalScores[i] / WIN_SCORE));
+      chip.innerHTML = `<span class="chip-name">${icon(i)}${escapeHtml(name)}</span><span class="chip-score">${fmt(state.totalScores[i])}</span>`;
       $playersList.appendChild(chip);
     });
+  }
+
+  function updateProgress() {
+    const total = state.totalScores[state.currentPlayerIndex] || 0;
+    const open = state.turnEnding ? 0 : state.roundScore + (isValidSelection() ? selectedScore() : 0);
+    $activePlayer.style.setProperty("--p", Math.min(1, total / WIN_SCORE));
+    $activePlayer.style.setProperty("--q", Math.min(1, (total + open) / WIN_SCORE));
   }
 
   function escapeHtml(text) {
@@ -271,9 +288,10 @@
   }
 
   function updateStats() {
-    $roundScore.textContent = state.roundScore;
-    $selectionScore.textContent = selectedScore();
-    $currentPlayerName.textContent = state.players[state.currentPlayerIndex] || "-";
+    countTo($roundScore, state.roundScore);
+    countTo($selectionScore, selectedScore());
+    if (!state.isMacke) hook("onPoints", state.roundScore, isValidSelection() ? selectedScore() : 0);
+    updateProgress();
   }
 
   function setControls() {
@@ -285,21 +303,29 @@
       state.turnEnding;
     $rollBtn.disabled =
       state.isRolling || isComputer || state.isMacke || state.turnEnding;
+    const open = state.roundScore + (state.selectedDice.size && state.canBank ? selectedScore() : 0);
+    $bankBtn.classList.toggle("macke", state.isMacke);
+    $bankBtn.innerHTML = state.isMacke
+      ? "Weitergeben"
+      : `Aufschreiben${state.canBank && open ? `<b>+${fmt(open)}</b>` : ""}`;
   }
 
   function onDieClick(index) {
     if (state.playerTypes[state.currentPlayerIndex] === "computer") return;
     if (state.isRolling || state.frozenDice.has(index)) return;
     if (!state.hasRolled) {
-      showMessage("Würfle zuerst!", "warning");
+      rollDice();
       return;
     }
+    if (state.isMacke || state.turnEnding) return;
 
     if (state.selectedDice.has(index)) {
       state.selectedDice.delete(index);
     } else {
       state.selectedDice.add(index);
     }
+    window.Dice3D.Snd.unlock();
+    hook("onSelect", state.selectedDice.has(index), index);
 
     renderDice();
     updateStats();
@@ -315,19 +341,21 @@
     }
     if (isValidSelection()) {
       state.canBank = true;
-      showMessage("Gültige Auswahl. Würfle oder steig ein.", "success");
+      showMessage("Gilt! Weiterwürfeln oder aufschreiben?", "success");
     } else {
       state.canBank = false;
-      showMessage("Ungültige Auswahl. Nur wertbare Würfel markieren.", "danger");
+      showMessage("So zählt das nicht.", "danger");
     }
   }
 
-  function rollDice() {
+  let nextRoll = null; // nur für Tests, siehe MackeGame.nextRoll
+
+  function rollDice(dir) {
     if (state.isRolling || state.gameOver || state.turnEnding) return;
 
     // Prevent rolling again before selecting at least one scoring die
     if (state.hasRolled && state.selectedDice.size === 0 && !state.hasFrozen) {
-      showMessage("Wähle mindestens einen wertbaren Würfel aus, bevor du wieder würfelst.", "warning");
+      showMessage("Leg erst einen wertbaren Würfel raus.", "warning");
       return;
     }
 
@@ -339,10 +367,11 @@
       freezeSelection();
     }
 
+    let allSix = false;
     const available = DICE_COUNT - state.frozenDice.size;
     if (available === 0) {
       state.frozenDice.clear();
-      showMessage("Alle Würfel verbraucht! Du darfst mit 6 neuen weiterwürfeln.", "success");
+      allSix = true;
     }
 
     state.isRolling = true;
@@ -358,22 +387,35 @@
       if (state.frozenDice.has(i)) {
         return { value: state.dice[i].value, rolling: false };
       }
-      return { value: rand(1, 6), rolling: true };
+      return { value: nextRoll ? nextRoll[i] : rand(1, 6), rolling: true };
     });
 
+    nextRoll = null;
     renderDice();
-    playRollSound();
+    if (allSix) {
+      showMessage("Alle sechs! Du würfelst mit 6 neuen weiter.", "success");
+      hook("onAllSix");
+    }
+    window.Dice3D.Snd.unlock();
+    hook("onRoll");
 
-    setTimeout(() => {
+    const turn = turnId;
+    const landed = engine
+      ? engine.roll(diceView(), { dir: typeof dir === "number" ? dir : 0 })
+      : new Promise((r) => setTimeout(r, 600));
+    landed.then(() => {
+      if (turn !== turnId) return;
       state.dice.forEach((d) => {
         d.rolling = false;
       });
-      renderDice();
       state.isRolling = false;
+      renderDice();
       setControls();
       evaluateRoll();
-    }, 600);
+    });
   }
+
+  let turnId = 0; // verwirft Würfe, die ein neues Spiel überholt hat
 
   function evaluateRoll() {
     const activeValues = state.dice
@@ -383,7 +425,9 @@
     if (!canScore(activeValues)) {
       state.isMacke = true;
       state.canBank = false;
-      showMessage("Macke! Schreibe auf, um den Zug zu beenden.", "danger");
+      showMessage(`Macke! ${state.roundScore ? fmt(state.roundScore) + " Punkte futsch." : "Nichts dabei."}`, "danger");
+      $game.classList.add("is-macke");
+      hook("onMacke", diceView());
       updateStats();
       setControls();
       scheduleComputerAction();
@@ -392,7 +436,7 @@
 
     state.isMacke = false;
     state.canBank = false;
-    showMessage("Wähle wertbare Würfel aus.", "info");
+    showMessage("Tipp an, was du rauslegen willst.", "info");
     scheduleComputerAction();
   }
 
@@ -431,25 +475,35 @@
     state.turnEnding = true;
     setControls();
     state.totalScores[state.currentPlayerIndex] += state.roundScore;
-    showMessage(`${state.players[state.currentPlayerIndex]} bekommt ${state.roundScore} Punkte!`, "success");
+    showMessage(`${state.players[state.currentPlayerIndex]} schreibt ${fmt(state.roundScore)} Punkte auf.`, "success");
+    renderDice();
     updateScoreboard();
+    hook("onBank", state.roundScore);
 
     if (state.totalScores[state.currentPlayerIndex] >= WIN_SCORE) {
-      endGame();
+      setTimeout(endGame, 1100);
       return;
     }
 
-    setTimeout(nextTurn, 900);
+    setTimeout(nextTurn, 1200);
   }
 
   function endMackeTurn() {
     state.turnEnding = true;
     setControls();
-    showMessage(`Macke! ${state.players[state.currentPlayerIndex]} verliert die Runde.`, "danger");
-    setTimeout(nextTurn, 900);
+    showMessage(`${state.players[state.currentPlayerIndex]} geht leer aus.`, "danger");
+    setTimeout(nextTurn, 600);
+  }
+
+  function startHint() {
+    const computer = state.playerTypes[state.currentPlayerIndex] === "computer";
+    showMessage(computer ? `${state.players[state.currentPlayerIndex]} ist dran.` : "Wisch nach oben oder tipp auf Würfeln.", "info");
   }
 
   function nextTurn() {
+    turnId++;
+    $game.classList.remove("is-macke");
+    hook("onTurn");
     state.currentPlayerIndex =
       (state.currentPlayerIndex + 1) % state.players.length;
     state.roundScore = 0;
@@ -468,7 +522,7 @@
     updateScoreboard();
     updateStats();
     setControls();
-    showMessage(`Drücke "Würfeln", um deinen Zug zu starten.`, "info");
+    startHint();
     scheduleComputerAction();
   }
 
@@ -477,8 +531,9 @@
     const winner = state.players[state.currentPlayerIndex];
     const score = state.totalScores[state.currentPlayerIndex];
     $winnerName.textContent = winner;
-    $winnerScore.textContent = `${score} Punkte`;
+    $winnerScore.textContent = `${fmt(score)} Punkte`;
     switchScreen("winner");
+    hook("onWin");
   }
 
   // ========== COMPUTER AI ==========
@@ -524,7 +579,7 @@
     renderDice();
     updateStats();
 
-    showMessage(`Computer wählt ${choice.score} Punkte...`, "info");
+    showMessage(`${state.players[state.currentPlayerIndex]} nimmt ${fmt(choice.score)}.`, "info");
 
     setTimeout(() => {
       if (!isComputerTurn() || state.gameOver) return;
@@ -533,10 +588,10 @@
 
       // Decide: bank or roll again?
       if (shouldBank()) {
-        showMessage(`Computer schreibt ${state.roundScore} Punkte auf.`, "success");
+        showMessage(`${state.players[state.currentPlayerIndex]} hört bei ${fmt(state.roundScore)} auf.`, "success");
         setTimeout(() => bankScore(), 800);
       } else {
-        showMessage("Computer würfelt weiter...", "info");
+        showMessage(`${state.players[state.currentPlayerIndex]} würfelt weiter.`, "info");
         setTimeout(() => rollDice(), 800);
       }
     }, 900);
@@ -628,27 +683,34 @@
     row.className = "player-input-row";
     row.dataset.type = type;
 
+    const remove = '<button type="button" class="remove-player" aria-label="Entfernen">×</button>';
     if (type === "computer") {
       const name = getRandomComputerName();
       row.innerHTML = `
-        <span class="computer-badge">🤖</span>
-        <input type="text" class="player-name" placeholder="${escapeHtml(name)}" maxlength="20" value="${escapeHtml(name)}" />
-        <button type="button" class="remove-player" title="Entfernen">×</button>
+        <span class="bot" title="Computer"></span>
+        <input type="text" class="player-name" aria-label="Name des Computers" maxlength="20" value="${escapeHtml(name)}" />
+        ${remove}
       `;
-      row.querySelector(".remove-player").addEventListener("click", () => {
+    } else {
+      row.innerHTML = `
+        <input type="text" class="player-name" aria-label="Spielername" maxlength="20" autocomplete="off" />
+        ${$playersSetup.children.length ? remove : ""}
+      `;
+    }
+    const $remove = row.querySelector(".remove-player");
+    if ($remove) {
+      $remove.addEventListener("click", () => {
         row.remove();
         updatePlaceholders();
       });
-    } else {
-      row.innerHTML = `
-        <input type="text" class="player-name" placeholder="Spielername" maxlength="20" />
-      `;
     }
     $playersSetup.appendChild(row);
     updatePlaceholders();
+    $playersSetup.scrollTop = $playersSetup.scrollHeight;
   }
 
   function updatePlaceholders() {
+    $addPlayer.disabled = $addComputer.disabled = $playersSetup.children.length >= 8;
     let humanCount = 0;
     let computerCount = 0;
     Array.from($playersSetup.children).forEach((row) => {
@@ -657,7 +719,7 @@
         computerCount++;
       } else {
         humanCount++;
-        input.placeholder = "Spielername";
+        input.placeholder = `Spieler ${humanCount}`;
       }
     });
   }
@@ -666,23 +728,27 @@
     const rows = Array.from($playersSetup.querySelectorAll(".player-input-row"));
     const entries = rows
       .map((row) => ({
-        name: row.querySelector(".player-name").value.trim(),
+        name: row.querySelector(".player-name").value.trim() || row.querySelector(".player-name").placeholder,
         type: row.dataset.type || "human",
       }))
       .filter((e) => e.name !== "");
 
     if (entries.length < 2) {
-      $setupError.textContent = "Mindestens 2 Spieler mit Namen eingeben.";
+      $setupError.textContent = "Zu zweit macht’s mehr Spaß: Füg noch jemanden hinzu.";
       return;
     }
 
     const names = entries.map((e) => e.name);
     const unique = new Set(names);
     if (unique.size !== names.length) {
-      $setupError.textContent = "Jeder Spieler braucht einen eindeutigen Namen.";
+      $setupError.textContent = "Jeder Name darf nur einmal vorkommen.";
       return;
     }
 
+    turnId++;
+    shownPlayer = -1;
+    $game.classList.remove("is-macke");
+    hook("onNewGame");
     state.players = names;
     state.playerTypes = entries.map((e) => e.type);
     state.totalScores = new Array(entries.length).fill(0);
@@ -699,13 +765,14 @@
     state.hasFrozen = false;
     state.turnEnding = false;
 
+    state.isRolling = false;
+    switchScreen("game");
     updateScoreboard();
     updateStats();
-    renderDice();
+    layoutStage();
     setControls();
     clearMessage();
-    showMessage(`Drücke "Würfeln", um deinen Zug zu starten.`, "info");
-    switchScreen("game");
+    startHint();
     scheduleComputerAction();
   }
 
@@ -713,16 +780,18 @@
 
   // Initial single human player row
   addPlayerRow("human");
+  addPlayerRow("computer");
 
   $addPlayer.addEventListener("click", () => addPlayerRow("human"));
   $addComputer.addEventListener("click", () => addPlayerRow("computer"));
   $startGame.addEventListener("click", setupGame);
-  $rollBtn.addEventListener("click", rollDice);
+  $rollBtn.addEventListener("click", () => rollDice());
   $bankBtn.addEventListener("click", bankScore);
   $newGame.addEventListener("click", () => {
     // Reset setup screen to single empty human player
     $playersSetup.innerHTML = "";
     addPlayerRow("human");
+    addPlayerRow("computer");
     $setupError.textContent = "";
     switchScreen("setup");
   });
@@ -731,9 +800,78 @@
     if (e.key === "Enter") setupGame();
   });
 
+  // Wischen nach oben wirft, Tippen während des Wurfs spult vor
+  let swipe = null;
+  $diceArea.addEventListener("pointerdown", (e) => {
+    if (state.isRolling && engine) engine.fast = true;
+    swipe = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener("pointerup", (e) => {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
+    swipe = null;
+    if (dy < -45 && !$rollBtn.disabled) rollDice(Math.max(-1, Math.min(1, dx / -dy)));
+  });
+  window.addEventListener("pointercancel", () => (swipe = null));
+  $hero.addEventListener("click", () => {
+    window.Dice3D.Snd.unlock();
+    throwFree();
+  });
+
+  document.getElementById("rules-btn").addEventListener("click", () => $rules.showModal());
+  $rules.addEventListener("click", (e) => {
+    if (e.target === $rules || e.target.closest("[data-close]")) $rules.close();
+  });
+
+  let resizeTimer = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(layoutStage, 80);
+  });
+  // ---------- Stil wählen ----------
+  // Ein Stil bringt eigene Dateien mit, deshalb lädt die Seite neu. Die Mitspielenden bleiben dabei erhalten.
+  const SETUP_KEY = "macke-setup";
+  const $styles = document.getElementById("styles");
+  $styles.querySelectorAll("button").forEach(($b) => {
+    $b.setAttribute("aria-pressed", String($b.dataset.stil === stil.name));
+    $b.addEventListener("click", () => {
+      if ($b.dataset.stil === stil.name) return;
+      const rows = Array.from($playersSetup.children).map((row) => ({ type: row.dataset.type, name: row.querySelector(".player-name").value }));
+      try {
+        localStorage.setItem("macke-stil", $b.dataset.stil);
+        sessionStorage.setItem(SETUP_KEY, JSON.stringify(rows));
+      } catch (e) { /* ohne Speicher reicht die Adresse */ }
+      location.replace(`${location.pathname}?stil=${$b.dataset.stil}`);
+    });
+  });
+  function restoreSetup() {
+    try {
+      const rows = JSON.parse(sessionStorage.getItem(SETUP_KEY));
+      sessionStorage.removeItem(SETUP_KEY);
+      if (!Array.isArray(rows) || !rows.length) return;
+      $playersSetup.innerHTML = "";
+      rows.forEach((r) => {
+        addPlayerRow(r.type === "computer" ? "computer" : "human");
+        $playersSetup.lastElementChild.querySelector(".player-name").value = String(r.name || "").slice(0, 20);
+      });
+    } catch (e) { /* dann eben die Standardbesetzung */ }
+  }
+  restoreSetup();
+  if (window.Dice3D && stil.name) window.Dice3D.Snd.load(`stile/${stil.name}/klang.wav?v=2`, skin.klang);
+
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => switchScreen("setup"));
+
   // Debug API for testing
   window.MackeGame = {
-    DebugAudio: { playRollSound },
+    engine,
+    nextRoll: (values) => {
+      nextRoll = values;
+    },
+    setScores: (scores) => {
+      state.totalScores = scores;
+      updateScoreboard();
+    },
     getState: () => ({
       players: state.players,
       playerTypes: state.playerTypes,

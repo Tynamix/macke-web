@@ -10,8 +10,11 @@ Guidance for AI coding agents working in this repository.
 
 - Plain HTML/CSS/JS — no build step, no package.json, no frameworks.
 - `index.html` — all three screens (setup, game, winner) in one file.
-- `game.js` — single IIFE with a central `state` object; all logic lives here.
-- `style.css` — dark theme using CSS custom properties defined in `:root`.
+- `game.js` — single IIFE with a central `state` object; all game logic lives here, plus the style picker.
+- `dice3d.js` — WebGL2 dice engine (precomputed rigid-body physics, shading, particles) and the audio helper `Snd`. Without WebGL the game falls back to a simple display.
+- `style.css` — layout only, shared by all styles.
+- `stile/<name>/` — one folder per visual style (`lack`, `comic`, `gummi`, `casino`): `style.css` (look, fonts), `skin.js` (`window.MackeSkin`: shaders, physics tuning, effect hooks), `klang.wav` (sound sprite), `fonts/` (local fonts with licenses).
+- The style comes from `?stil=<name>`, else the last choice (`localStorage` key `macke-stil`), else `lack`. An inline script in `index.html` loads the matching files. A new style must be added to its color list there and to the `#styles` buttons.
 
 ## Running & testing
 
@@ -22,11 +25,14 @@ Guidance for AI coding agents working in this repository.
 
 ## Conventions
 
-- Cache busting: `index.html` references `style.css?v=N` and `game.js?v=N`. **Bump `N` in both URLs whenever you change CSS or JS**, otherwise mobile browsers serve stale assets.
+- Cache busting: `index.html` references all CSS and JS files with `?v=N` (also inside the two inline scripts). **Bump `N` in all of them whenever you change CSS or JS**; for a changed `klang.wav`, bump the `?v=` in `game.js`, otherwise mobile browsers serve stale assets.
 - Game constants (`WIN_SCORE`, `DICE_COUNT`) are at the top of `game.js`.
 - All user-facing strings are German; keep it that way.
 - DOM references use `$` prefix variables; mutations go through small helper functions (`renderDice`, `updateScoreboard`, `updateStats`, `setControls`) — call these after state changes rather than touching the DOM ad hoc.
-- Dice are real CSS-3D cubes: orientation via `show-N` classes on `.die`, selection/frozen transforms on `.die-wrapper` (never put transforms on `.die` itself, it breaks the face rotations).
+- The dice are drawn on the `#gl` canvas. The `.die-wrapper` buttons above them are invisible tap targets that the engine positions; keep them for touch and keyboard use.
+- The game decides the numbers, the engine only animates towards them. Never read a result from the physics.
+- Sounds: `Snd.play(name, { v, rate, at })` plays a random slice listed in `MackeSkin.klang` and returns `false` if the file is not loaded; then play a `Snd.tone`/`Snd.noise` substitute. Use `Snd.hit` for dice impacts; it limits how many play per roll. Overall volume is `LAUTSTAERKE` in `dice3d.js`. The recordings were generated with ElevenLabs.
+- No external requests at runtime: fonts and sounds are always local files.
 - Player names are rendered via `escapeHtml()` — use it for any new user-controlled output.
 - Commit style: short German conventional commits, e.g. `feat: kompaktes Scoreboard für viele Spieler`.
 

@@ -1,0 +1,77 @@
+@font-face { font-family: "Bagel Fat One"; src: url("fonts/bagel-fat-one-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Baloo 2"; src: url("fonts/baloo-2-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Baloo 2"; src: url("fonts/baloo-2-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+/* Heller Tisch, Brombeer-Schrift, sechs Fruchtfarben */
+:root { --ground: #e4eff6; --ink: #47123c; --rasp: #ee1c4e; --orange: #ff8a1c; --green: #3f9d2a; --mango: #ffc12b; --cassis: #7f35c4; --blue: #1487cf; --focus: #7f35c4; --text-font: "Baloo 2", sans-serif; --fat: "Bagel Fat One", sans-serif; }
+body { font-weight: 500; font-size: 1.05rem; }
+
+.title { text-align: center; padding-top: 3vh; }
+h1 { font: 400 clamp(4rem, 23vw, 6.6rem)/.9 var(--fat); letter-spacing: -.01em; background: linear-gradient(100deg, #f0184a 8%, #ff7a18 34%, #ffb515 52%, #45a92c 74%, #7f35c4 96%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 10px rgba(220,60,90,.28)); padding-bottom: 6px; }
+.subtitle { font-size: 1.1rem; }
+
+/* Geleeknöpfe: Licht sammelt sich unten, Fensterreflex oben */
+.btn { --c: var(--rasp); --deep: #b30b37; position: relative; border-radius: 22px; color: #fff; font: 400 1.25rem/1.05 var(--fat); min-height: 60px;
+  background: radial-gradient(90% 60% at 50% 108%, rgba(255,255,255,.5), transparent 70%), linear-gradient(var(--deep), var(--c) 75%);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.14), 0 10px 18px -6px var(--c); transition: transform .35s cubic-bezier(.3,2.4,.5,1); }
+.btn::before { content: ""; position: absolute; left: 14px; right: 14px; top: 5px; height: 9px; border-radius: 9px; background: linear-gradient(rgba(255,255,255,.7), rgba(255,255,255,.12)); }
+.btn:active:not(:disabled) { transform: scale(1.05, .86); transition-duration: .06s; }
+.btn.success { --c: #3f9d2a; --deep: #236d17; }
+.btn.success.macke { --c: #8b3bd4; --deep: #56208c; }
+.btn.secondary { --c: #fff; --deep: #fff; color: var(--ink); box-shadow: 0 6px 14px -6px rgba(71,18,60,.35); background: #fff; min-height: 52px; font: 700 1.08rem var(--text-font); }
+.btn.secondary::before { display: none; }
+.btn:disabled { background: #d3e0ea; color: #675a70; box-shadow: none; }
+.btn:disabled::before { display: none; }
+#bank-btn b { font-weight: 400; font-size: 1.05rem; }
+#bank-btn:has(b) { font-size: 1.12rem; padding-top: 9px; }
+
+.player-input-row { background: #fff; border-radius: 20px; padding: 0 8px 0 18px; box-shadow: 0 6px 14px -8px rgba(71,18,60,.35); }
+.player-input-row input { outline: none; font-weight: 700; }
+.player-input-row input::placeholder { color: #857087; }
+.player-input-row:focus-within { box-shadow: 0 0 0 3px var(--cassis); }
+.player-input-row .bot { color: var(--cassis); }
+.remove-player { color: #7b6480; }
+.error { color: #b30b37; font-weight: 700; }
+
+/* Punktestand: Glasrohr, das sich mit Gelee füllt */
+#active-player { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; padding: 0 4px; }
+#active-player .name { grid-area: 1 / 1; font-weight: 700; font-size: 1.35rem; line-height: 1.2; padding-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#active-player .score { grid-area: 1 / 2; font: 400 2.9rem/1 var(--fat); }
+#gauge { grid-area: 2 / 1 / 3 / 3; position: relative; height: 26px; margin-top: 4px; border-radius: 13px; overflow: hidden; background: #fff; box-shadow: inset 0 3px 6px rgba(71,18,60,.18), inset 0 0 0 2px rgba(255,255,255,.9), 0 6px 14px -8px rgba(71,18,60,.4); }
+#gauge::before, #gauge::after { content: ""; position: absolute; left: 3px; top: 3px; bottom: 3px; border-radius: 10px; min-width: 20px; transition: width .7s cubic-bezier(.3,1.9,.5,1); }
+#gauge::before { width: calc(var(--q, 0) * (100% - 6px)); background: rgba(238,28,78,.3); }
+#gauge::after { width: calc(var(--p, 0) * (100% - 6px)); background: linear-gradient(rgba(255,255,255,.65) 12%, rgba(255,255,255,0) 40%), linear-gradient(#d10f40, #ff4b74); }
+#active-player.swap .name, #active-player.swap .score { animation: plop .5s cubic-bezier(.3,1.9,.5,1); }
+@keyframes plop { from { transform: scale(1.1,.4); opacity: 0; } }
+
+.others { margin-top: 12px; }
+.player-chip { background: #fff; border-radius: 14px; padding: 5px 13px; font-weight: 700; box-shadow: 0 5px 12px -7px rgba(71,18,60,.4); }
+.chip-score { font: 400 1.05rem var(--fat); color: var(--cassis); }
+.player-chip .bot { color: var(--cassis); }
+#rules-btn { background: #fff; border-radius: 14px; font-weight: 700; box-shadow: 0 5px 12px -7px rgba(71,18,60,.4); }
+
+/* Auswahl: Haken, damit man sie nicht nur am Abheben erkennt */
+.die-wrapper.selected::after { content: ""; position: absolute; right: 0; top: -14px; width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 4px 8px rgba(71,18,60,.35);
+  background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8 14.5l4.2 4.2L20.5 10' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%; animation: plop .35s cubic-bezier(.3,1.9,.5,1); }
+
+/* Papiertüte mit Zackenrand */
+#tray { margin: 0 -2px; }
+#tray::before { content: ""; position: absolute; inset: -9px 0 0; z-index: -1; border-radius: 0 0 18px 18px; background: rgba(255,255,255,.16); -webkit-mask: conic-gradient(from 135deg at top, #000 90deg, transparent 0) 0 0/14px 8px repeat-x, linear-gradient(#000 0 0) 0 8px/100% 100% no-repeat; mask: conic-gradient(from 135deg at top, transparent 90deg, transparent 0) 0 0/14px 8px repeat-x, linear-gradient(#000 0 0) 0 8px/100% 100% no-repeat; }
+#tray i { margin: 6px 5px; border-radius: 14px; box-shadow: inset 0 0 0 2px rgba(71,18,60,.13); }
+#tray span { display: none; }
+
+#message { font-weight: 700; font-size: 1.08rem; }
+#message.success { color: #236d17; }
+#message.danger { color: #b30b37; }
+#stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.stat-box { display: flex; justify-content: space-between; align-items: baseline; padding: 0 8px; }
+.stat-box span:last-child { font: 400 1.45rem/1.2 var(--fat); }
+
+#winner h1 { font-size: clamp(2.8rem, 16vw, 5rem); }
+#winner-score { font: 400 1.6rem var(--fat); }
+#rules { background: #fff; color: var(--ink); border-radius: 28px; }
+#rules::backdrop { background: rgba(71,18,60,.45); }
+#rules h2 { font: 400 2.1rem/1 var(--fat); color: var(--rasp); }
+#rules td { border-bottom: 2px solid #e8eef4; }
+#rules td:last-child { font: 400 1.15rem var(--fat); }
+@media (max-height: 640px) { .btn { min-height: 52px; } #active-player .score { font-size: 2.2rem; } #active-player .name { font-size: 1.15rem; } }

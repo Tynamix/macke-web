@@ -2,90 +2,111 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#6d0713" />
   <title>Macke – 10.000</title>
-  <link rel="stylesheet" href="style.css?v=14" />
   <script>
     window.onerror = function(msg, url, line) {
       console.error('JS ERROR:', msg, url, line);
-      document.body.innerHTML = '<div style="padding:20px;color:#fff;"><h1>Fehler</h1><p>' + msg + ' (Zeile ' + line + ')</p></div>';
+      document.body.innerHTML = '<div style="padding:20px;color:#fff;background:#111;"><h1>Fehler</h1><p>' + msg + ' (Zeile ' + line + ')</p></div>';
     };
   </script>
+  <link rel="stylesheet" href="style.css?v=18" />
+  <script>
+    // Stil bestimmen: ?stil=… in der Adresse, sonst die letzte Wahl, sonst Lack
+    (function () {
+      var farben = { lack: "#6d0713", comic: "#ffcf1f", gummi: "#eef3f7", casino: "#06281f" };
+      var ok = function (s) { return Object.prototype.hasOwnProperty.call(farben, s); };
+      var name = new URLSearchParams(location.search).get("stil");
+      try { if (ok(name)) localStorage.setItem("macke-stil", name); else name = localStorage.getItem("macke-stil"); } catch (e) { /* privat: ohne Merken */ }
+      if (!ok(name)) name = "lack";
+      window.MackeStil = { name: name };
+      document.querySelector('meta[name="theme-color"]').content = farben[name];
+      document.write('<link rel="stylesheet" href="stile/' + name + '/style.css?v=18" />');
+    })();
+  </script>
 </head>
-<body>
+<body data-screen="setup">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
   <main id="app">
     <section id="setup" class="screen active">
-      <h1>🎲 Macke</h1>
-      <p class="subtitle">Wer zuerst 10.000 Punkte hat, gewinnt!</p>
-      <div id="players-setup">
-        <!-- Spieler-Zeilen werden per JS hinzugefügt -->
+      <div class="title">
+        <h1>Macke</h1>
+        <p class="subtitle">Wer zuerst 10.000 Punkte hat, gewinnt.</p>
       </div>
+      <div id="hero" title="Tippen zum Würfeln"></div>
+      <div id="styles" role="group" aria-label="Stil">
+        <button type="button" class="btn secondary" data-stil="lack" style="--die:#c9152b;--pip:#fff"><i></i>Lack</button>
+        <button type="button" class="btn secondary" data-stil="comic" style="--die:#ffcf1f;--pip:#1b1340"><i></i>Comic</button>
+        <button type="button" class="btn secondary" data-stil="gummi" style="--die:#8a3fd1;--pip:#fff"><i></i>Gummi</button>
+        <button type="button" class="btn secondary" data-stil="casino" style="--die:#0f7a4c;--pip:#ffe9b0"><i></i>Casino</button>
+      </div>
+      <div id="players-setup"></div>
       <div class="setup-actions">
-        <button id="add-player" class="btn secondary">+ Spieler hinzufügen</button>
-        <button id="add-computer" class="btn secondary">+ Computer hinzufügen</button>
+        <button id="add-player" class="btn secondary">+ Spieler</button>
+        <button id="add-computer" class="btn secondary">+ Computer</button>
         <button id="start-game" class="btn primary">Spiel starten</button>
       </div>
-      <p id="setup-error" class="error"></p>
+      <p id="setup-error" class="error" role="alert"></p>
     </section>
 
     <section id="game" class="screen">
-      <header>
-        <h1>🎲 Macke</h1>
-      </header>
-
       <div id="scoreboard">
         <div id="active-player" class="score-card active"></div>
-        <div id="players-list" class="player-chips"></div>
+        <div class="others">
+          <div id="players-list" class="player-chips"></div>
+          <button id="rules-btn" type="button">Regeln</button>
+        </div>
       </div>
 
       <div id="dice-area">
-        <div id="dice-container">
-          <!-- Würfel werden per JS gerendert -->
-        </div>
-        <p id="round-info">Runde: <span id="current-player-name">-</span></p>
+        <div id="dice-container"></div>
       </div>
+
+      <div id="tray" aria-hidden="true"><span>Rausgelegt</span><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+      <div id="message" role="status" aria-live="polite"></div>
 
       <div id="stats">
-        <div class="stat-box">
-          <span class="label">Rundenpunkte</span>
-          <span id="round-score">0</span>
-        </div>
-        <div class="stat-box">
-          <span class="label">Auswahl</span>
-          <span id="selection-score">0</span>
-        </div>
+        <div class="stat-box"><span class="label">Runde</span><span id="round-score">0</span></div>
+        <div class="stat-box"><span class="label">Auswahl</span><span id="selection-score">0</span></div>
       </div>
-
-      <div id="message" class=""></div>
 
       <div id="controls">
         <button id="roll-btn" class="btn primary">Würfeln</button>
         <button id="bank-btn" class="btn success" disabled>Aufschreiben</button>
       </div>
-
-      <div id="rules-peek">
-        <details>
-          <summary>Regeln</summary>
-          <ul>
-            <li>1 = 100 Punkte</li>
-            <li>5 = 50 Punkte</li>
-            <li>Dreierpasch: 3×1 = 1.000, sonst 3×Augenzahl × 100</li>
-            <li>Kein gültiger Wurf = 0 Punkte für die Runde</li>
-            <li>Alle 6 Würfel rauslegen = mit 6 neuen weiterwürfeln</li>
-            <li>Wer zuerst 10.000 Punkte hat, gewinnt</li>
-          </ul>
-        </details>
-      </div>
     </section>
 
     <section id="winner" class="screen">
-      <h1>🏆 Gewinner!</h1>
-      <p id="winner-name"></p>
-      <p id="winner-score"></p>
+      <div class="title">
+        <p class="subtitle">Gewonnen hat</p>
+        <h1 id="winner-name"></h1>
+        <p id="winner-score"></p>
+      </div>
+      <div id="winner-stage"></div>
       <button id="new-game" class="btn primary">Neues Spiel</button>
     </section>
   </main>
 
-  <script src="game.js?v=16"></script>
+  <dialog id="rules" aria-label="Regeln">
+    <h2>Regeln</h2>
+    <table>
+      <tr><td>Eine 1</td><td>100</td></tr>
+      <tr><td>Eine 5</td><td>50</td></tr>
+      <tr><td>Drei Einsen</td><td>1.000</td></tr>
+      <tr><td>Drei Gleiche</td><td>Augen × 100</td></tr>
+    </table>
+    <p>Leg nach jedem Wurf mindestens einen wertbaren Würfel raus. Dann schreibst du auf oder würfelst mit dem Rest weiter.</p>
+    <p><b>Macke:</b> Zählt in einem Wurf nichts, sind die Punkte der Runde weg.</p>
+    <p><b>Alle sechs raus:</b> Du würfelst mit sechs neuen weiter.</p>
+    <button class="btn primary" data-close>Alles klar</button>
+  </dialog>
+
+  <script src="dice3d.js?v=18"></script>
+  <script>document.write('<script src="stile/' + window.MackeStil.name + '/skin.js?v=18"><\/script>');</script>
+  <script src="game.js?v=18"></script>
 </body>
 </html>

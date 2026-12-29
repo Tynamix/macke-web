@@ -1,0 +1,81 @@
+@font-face { font-family: "Michroma"; src: url("fonts/michroma-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Saira"; src: url("fonts/saira-semi-condensed-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Saira"; src: url("fonts/saira-semi-condensed-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+/* Kirschrot-Metallic, Emaille-Weiß, Instrumentenschwarz, Rennsportgelb */
+:root {
+  --ground: #6d0713; --ink: #fff4ee; --enamel: #fbf3ea; --dial: #161214; --yellow: #ffb800; --cherry: #a40d1e;
+  --focus: #ffb800; --text-font: "Saira", sans-serif;
+  --num: "Michroma", sans-serif;
+}
+body { font-weight: 500; }
+
+.title { text-align: center; padding-top: 3vh; }
+h1 { font: 400 clamp(2.9rem, 15vw, 4.6rem)/1 var(--num); letter-spacing: -.05em; text-shadow: 0 1px 0 rgba(255,255,255,.35), 0 3px 10px rgba(40,0,6,.7); }
+.subtitle { margin-top: 10px; font-size: 1.05rem; }
+
+.player-input-row { background: var(--dial); border-radius: 8px; padding: 0 6px 0 16px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.player-input-row input { outline: none; }
+.player-input-row:focus-within { box-shadow: inset 0 0 0 2px var(--yellow); }
+.player-input-row input::placeholder { color: #b5a6a5; }
+.remove-player { color: #cbbcba; }
+
+.btn { border-radius: 8px; font-weight: 700; font-size: 1.15rem; transition: transform .1s, filter .15s; }
+.btn:active:not(:disabled) { transform: translateY(2px); }
+.btn.primary { background: linear-gradient(#fffdf9, #eaded2); color: #8e0a19; box-shadow: 0 1px 0 #fff inset, 0 3px 0 #b79f92, 0 8px 18px rgba(30,0,4,.45); }
+.btn.success, .btn.secondary { background: var(--dial); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 3px 0 #060405, 0 8px 18px rgba(30,0,4,.45); }
+.btn.success:not(:disabled) { color: var(--yellow); }
+.btn.success.macke { background: var(--yellow); color: #2a1500; box-shadow: 0 3px 0 #a86f00, 0 8px 18px rgba(30,0,4,.45); }
+.btn.primary:disabled { background: rgba(22,18,20,.55); color: #d8c5c2; box-shadow: none; }
+.btn.success:disabled { background: rgba(22,18,20,.55); color: #d8c5c2; box-shadow: none; }
+#bank-btn b { font: 400 .85rem/1.2 var(--num); }
+.error { color: var(--yellow); }
+
+/* Instrumententafel */
+#active-player {
+  background: radial-gradient(120% 160% at 50% 0, #2b2427, var(--dial) 60%); border-radius: 16px 16px 26px 26px; padding: 8px 8px 12px;
+  box-shadow: 0 0 0 2px #0a0708, 0 0 0 4px #d9d2cd, 0 0 0 5px #6b6260, 0 12px 26px rgba(30,0,4,.55); text-align: center; overflow: hidden;
+}
+#gauge { margin: 0 auto; max-width: 400px; }
+#gauge svg { display: block; width: 100%; overflow: visible; }
+#gauge path { stroke: #e9dfd8; stroke-width: 1.4; fill: none; }
+#gauge path.big { stroke-width: 3; }
+#gauge path.red { stroke: #ff4a3d; }
+#gauge text { fill: #e9dfd8; font: 400 12px var(--num); text-anchor: middle; }
+#gauge text.red { fill: #ff6a5c; }
+#gauge path.zone { stroke: rgba(255,60,48,.4); stroke-width: 7; }
+#gauge path.needle { stroke: var(--yellow); stroke-width: 4; stroke-linecap: round; transform-origin: 180px 214px; transform: rotate(calc((var(--p, 0) * 108 - 54) * 1deg)); transition: transform .9s cubic-bezier(.3, 1.5, .5, 1); }
+#gauge path.needle.ghost { stroke: #fff; opacity: .5; stroke-width: 2.5; transform: rotate(calc((var(--q, 0) * 108 - 54) * 1deg)); }
+#active-player .name { position: absolute; left: 0; right: 0; bottom: 41px; font-weight: 700; font-size: 1.05rem; line-height: 1.2; padding: 0 27%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#active-player .score { position: absolute; left: 0; right: 0; bottom: 7px; font: 400 1.75rem/1.2 var(--num); letter-spacing: -.02em; }
+#active-player.swap .name, #active-player.swap .score { animation: in .4s cubic-bezier(.2,.9,.3,1); }
+@keyframes in { from { transform: translateY(14px); opacity: 0; } }
+
+.others { margin-top: 14px; }
+.player-chip { background: var(--enamel); color: #35090f; border-radius: 6px; padding: 7px 11px; font-weight: 700; }
+.chip-score { font: 400 .78rem var(--num); color: #8e0a19; }
+#rules-btn { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+
+/* Werkzeugschale */
+#tray { background: rgba(20,8,10,.12); border-radius: 12px; box-shadow: inset 0 3px 8px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.22); }
+#tray i { margin: 7px 5px; border-radius: 9px; box-shadow: inset 0 0 0 1.5px rgba(20,0,3,.35); }
+#tray span { display: none; }
+
+#message { font-size: 1.08rem; text-shadow: 0 1px 3px rgba(40,0,5,.9); }
+#message.danger { font-weight: 700; color: #ffd766; }
+#stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.stat-box { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; }
+.stat-box span:last-child { font: 400 1.2rem var(--num); }
+
+#winner h1 { font-size: clamp(2rem, 11vw, 3.6rem); }
+#winner-score { font: 400 1.3rem var(--num); margin-top: 14px; color: var(--yellow); }
+#rules { background: var(--dial); color: var(--ink); border-radius: 16px; box-shadow: 0 0 0 2px #0a0708, 0 0 0 4px #d9d2cd; }
+#rules::backdrop { background: rgba(50,0,8,.65); }
+#rules h2 { font: 400 1.4rem var(--num); }
+#rules td { border-bottom: 1px solid rgba(255,255,255,.14); }
+#rules td:last-child { font: 400 .9rem var(--num); color: var(--yellow); }
+@media (max-height: 640px) {
+  #active-player { max-height: 118px; }
+  #active-player .name { bottom: 34px; font-size: .9rem; padding: 0 31%; } #active-player .score { bottom: 6px; font-size: 1.35rem; }
+  .others { margin-top: 10px; }
+}
