@@ -705,6 +705,7 @@
       });
     }
     $playersSetup.appendChild(row);
+    $setupError.textContent = "";
     updatePlaceholders();
     $playersSetup.scrollTop = $playersSetup.scrollHeight;
   }
@@ -780,7 +781,6 @@
 
   // Initial single human player row
   addPlayerRow("human");
-  addPlayerRow("computer");
 
   $addPlayer.addEventListener("click", () => addPlayerRow("human"));
   $addComputer.addEventListener("click", () => addPlayerRow("computer"));
@@ -791,7 +791,6 @@
     // Reset setup screen to single empty human player
     $playersSetup.innerHTML = "";
     addPlayerRow("human");
-    addPlayerRow("computer");
     $setupError.textContent = "";
     switchScreen("setup");
   });

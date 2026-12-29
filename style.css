@@ -22,6 +22,7 @@ h1, h2, p { margin: 0; }
 .player-input-row { display: flex; align-items: center; gap: 10px; min-height: 52px; }
 .player-input-row input { flex: 1; min-width: 0; height: 52px; border: 0; background: none; font-size: 1.1rem; user-select: text; -webkit-user-select: text; }
 .remove-player { width: 44px; height: 44px; flex: none; font-size: 1.5rem; line-height: 1; }
+#styles-label { flex: none; margin: 4px 2px 6px; font-weight: 700; font-size: .95rem; }
 #styles { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
 #styles .btn { min-height: 44px; padding: 0 4px; font-size: .95rem; display: flex; align-items: center; justify-content: center; gap: 6px; }
 #styles i { width: 14px; height: 14px; border-radius: 4px; flex: none; background: radial-gradient(circle, var(--pip) 2.4px, transparent 3px) var(--die); }
