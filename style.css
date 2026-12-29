@@ -12,6 +12,8 @@ button:disabled { cursor: default; }
   position: relative; z-index: 2; height: 100vh; height: 100dvh; max-width: 540px; margin: 0 auto;
   padding: calc(12px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));
 }
+/* Tastatur offen und Eingabefeld verdeckt: alles rückt hoch, siehe liftForKeyboard in game.js */
+.lifted > #app, .lifted > canvas { transform: translateY(var(--lift)); }
 .screen { display: none; height: 100%; flex-direction: column; min-height: 0; }
 .screen.active { display: flex; }
 h1, h2, p { margin: 0; }
