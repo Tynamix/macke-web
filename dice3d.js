@@ -466,7 +466,8 @@ void main(){ vec2 s=vS-uShake; vec3 rd=FW+vec3(1,0,0)*s.x*uProj.x+UP*s.y*uProj.y
     }
     function setStage(st) {
       stage = st;
-      E.W = window.innerWidth; E.Hh = window.innerHeight;
+      // Die Leinwand selbst zählt: innerHeight kann auf dem iPad noch die Höhe mit offener Tastatur sein
+      E.W = canvas.clientWidth || window.innerWidth; E.Hh = canvas.clientHeight || window.innerHeight;
       let a = st.arena;
       if (st.maxDie && a.height > st.maxDie * 4.2) {
         const h = st.maxDie * 4.2, top = a.top + (a.height - h) / 2;

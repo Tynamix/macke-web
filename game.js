@@ -104,6 +104,9 @@
   }
 
   function switchScreen(name) {
+    // Tastatur zu und Seite zurück nach oben: Das iPad lässt sie sonst verschoben stehen
+    if (document.activeElement && document.activeElement.matches("input")) document.activeElement.blur();
+    window.scrollTo(0, 0);
     setLift(0);
     [$setup, $game, $winner].forEach((s) => s.classList.remove("active"));
     if (name === "setup") $setup.classList.add("active");
@@ -186,18 +189,30 @@
     return document.body.dataset.screen || "setup";
   }
 
+  // Lage auf der Leinwand statt im Fenster, damit eine verschobene Seite nicht stört
+  const $gl = document.getElementById("gl");
+  function boxOnCanvas(el) {
+    const box = el.getBoundingClientRect();
+    const canvas = $gl.getBoundingClientRect();
+    return new DOMRect(box.x - canvas.x, box.y - canvas.y, box.width, box.height);
+  }
+
+  function stageBoxes() {
+    const screen = currentScreen();
+    if (screen === "game") return { arena: boxOnCanvas($diceContainer), tray: boxOnCanvas($tray) };
+    return { arena: boxOnCanvas(screen === "setup" ? $hero : $winnerStage), maxDie: 66 };
+  }
+  const stageKey = (boxes) => JSON.stringify([currentScreen(), $gl.clientWidth, $gl.clientHeight, window.devicePixelRatio, boxes]);
+  let shownStage = "";
+
   function layoutStage() {
     if (!engine) return;
     const screen = currentScreen();
-    if (screen === "game") {
-      engine.setStage({ arena: $diceContainer.getBoundingClientRect(), tray: $tray.getBoundingClientRect() });
-      renderDice();
-    } else {
-      const box = (screen === "setup" ? $hero : $winnerStage).getBoundingClientRect();
-      // Die Leinwand rückt mit hoch, also zählt die Lage ohne Verschiebung
-      engine.setStage({ arena: new DOMRect(box.x, box.y + lift, box.width, box.height), maxDie: 66 });
-      throwFree(screen === "winner" ? [1, 1, 1, 1, 1, 1] : null);
-    }
+    const boxes = stageBoxes();
+    shownStage = stageKey(boxes);
+    engine.setStage(boxes);
+    if (screen === "game") renderDice();
+    else throwFree(screen === "winner" ? [1, 1, 1, 1, 1, 1] : null);
   }
 
   // Freier Wurf ohne Spielbedeutung (Startbild, Siegerbild)
@@ -240,7 +255,7 @@
 
   if (engine) {
     engine.onLayout = (i, x, y, size) => {
-      const box = $diceContainer.getBoundingClientRect();
+      const box = boxOnCanvas($diceContainer);
       const s = Math.max(size * 1.25, 40);
       dieEls[i].style.width = dieEls[i].style.height = `${s}px`;
       dieEls[i].style.transform = `translate(${x - box.left - s / 2}px, ${y - box.top - s / 2}px)`;
@@ -886,19 +901,21 @@
     if (e.target === $rules || e.target.closest("[data-close]")) $rules.close();
   });
 
+  // Neu ausrichten, sobald sich Größe oder Lage wirklich geändert haben. Auf resize allein ist kein Verlass:
+  // Beim Schließen der Tastatur kommt es auf dem iPad zu früh oder gar nicht.
   let resizeTimer = 0;
   const relayout = () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layoutStage, 80);
+    resizeTimer = setTimeout(() => {
+      if (engine && stageKey(stageBoxes()) !== shownStage) layoutStage();
+    }, 80);
   };
   window.addEventListener("resize", relayout);
-  // Mit jeder Person auf dem Startbildschirm wird der Platz für die Würfel kleiner
-  let heroHeight = 0;
-  new ResizeObserver(() => {
-    const height = $hero.clientHeight;
-    if (height && heroHeight && height !== heroHeight) relayout();
-    if (height) heroHeight = height;
-  }).observe($hero);
+  window.addEventListener("scroll", relayout);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", relayout);
+  const stageObserver = new ResizeObserver(relayout);
+  [$gl, $hero, $diceContainer, $winnerStage].forEach((el) => stageObserver.observe(el));
+
   // ---------- Stil wählen ----------
   // Ein Stil bringt eigene Dateien mit, deshalb lädt die Seite neu. Die Mitspielenden bleiben dabei erhalten.
   const SETUP_KEY = "macke-setup";
