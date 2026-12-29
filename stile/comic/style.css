@@ -1,0 +1,82 @@
+@font-face { font-family: "Dela Gothic One"; src: url("fonts/dela-gothic-one-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Familjen"; src: url("fonts/familjen-grotesk-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Familjen"; src: url("fonts/familjen-grotesk-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+/* Drei Druckfarben plus Tusche */
+:root { --ground: #ffcf1f; --ink: #1b1147; --pink: #ff3f86; --sky: #29b8ff; --yel: #ffcf1f; --focus: #ff3f86; --text-font: "Familjen", sans-serif; --loud: "Dela Gothic One", sans-serif; }
+body { font-weight: 700; }
+
+.title { text-align: center; padding-top: 2vh; }
+h1 { font: 400 clamp(3.4rem, 19vw, 5.6rem)/.95 var(--loud); color: var(--pink); letter-spacing: -.02em; transform: rotate(-4deg); paint-order: stroke fill; -webkit-text-stroke: 12px var(--ink); }
+.subtitle { display: inline-block; margin-top: 4px; background: #fff; padding: 5px 14px; clip-path: polygon(0 12%, 100% 0, 98% 100%, 2% 90%); }
+
+/* Panels: schräg geschnittene Comic-Felder. Die Tuschekante liegt als eigene Fläche dahinter. */
+.player-input-row, .btn, #active-player { position: relative; isolation: isolate; }
+.player-input-row::before, .btn::before, #active-player::before { content: ""; position: absolute; inset: 0; background: var(--ink); z-index: -2; clip-path: var(--cut); }
+.player-input-row::after, .btn::after, #active-player::after { content: ""; position: absolute; inset: 3.5px 4px; background: var(--fill); z-index: -1; clip-path: var(--cut); transition: background .1s; }
+
+.player-input-row { --cut: polygon(0 4%, 99.5% 0, 100% 96%, .8% 100%); --fill: #fff; padding: 0 8px 0 18px; }
+.player-input-row:nth-child(even) { --cut: polygon(.8% 0, 100% 5%, 99% 100%, 0 95%); }
+.player-input-row input { outline: none; font-weight: 700; }
+.player-input-row input::placeholder { color: #6a6290; }
+.player-input-row:focus-within { --fill: #ffe9f1; }
+
+.btn { font: 400 1.12rem/1.1 var(--loud); min-height: 60px; transition: transform .08s; }
+.btn:active:not(:disabled) { transform: scale(.95) rotate(-1deg); }
+.btn.primary { --fill: var(--pink); --cut: polygon(0 6%, 100% 0, 97% 100%, 1% 95%); color: #fff; }
+.btn.success { --fill: var(--ink); --cut: polygon(3% 0, 100% 5%, 99% 96%, 0 100%); color: #fff; }
+.btn.success:not(:disabled) { --fill: var(--sky); color: var(--ink); }
+.btn.success.macke { --fill: var(--yel); }
+.btn.secondary { --fill: #fff; --cut: polygon(0 0, 100% 6%, 98% 100%, 2% 94%); font: 700 1.05rem var(--text-font); min-height: 52px; }
+#styles .btn[aria-pressed="true"] { --fill: var(--ink); background: none; color: #fff; }
+.btn.primary:disabled, .btn.success:disabled { --fill: #e9dfb9; color: #6d6484; }
+#bank-btn b { font: 400 .95rem/1.1 var(--loud); }
+.error { color: var(--ink); }
+
+/* Punktestand als Kopfpanel, der Balken füllt es von links */
+#active-player { --fill: #fff; --cut: polygon(0 0, 100% 0, 99% 90%, 1% 100%); height: 96px; padding: 14px 22px; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px; }
+#gauge { position: absolute; inset: 3.5px 4px; clip-path: var(--cut); z-index: 0; }
+#active-player .name, #active-player .score { position: relative; z-index: 1; }
+#gauge::before, #gauge::after { content: ""; position: absolute; inset: 0; transform-origin: left; }
+#gauge::before { background: radial-gradient(circle, var(--sky) 32%, transparent 36%) 0 0/9px 9px; transform: scaleX(1); clip-path: polygon(0 0, calc(var(--q, 0) * (100% + 8px)) 0, calc(var(--q, 0) * (100% + 8px) - 10px) 100%, 0 100%); transition: clip-path .4s cubic-bezier(.2,.9,.3,1); }
+#gauge::after { background: var(--sky); clip-path: polygon(0 0, calc(var(--p, 0) * (100% + 8px)) 0, calc(var(--p, 0) * (100% + 8px) - 10px) 100%, 0 100%); transition: clip-path .6s cubic-bezier(.2,.9,.3,1); }
+#active-player .name { font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#active-player .score { font: 400 2.7rem/1 var(--loud); }
+#active-player.swap { animation: slam .34s cubic-bezier(.2,.9,.3,1); }
+@keyframes slam { from { transform: translateX(-60%) rotate(-5deg); } 70% { transform: translateX(3%) rotate(1deg); } }
+
+.player-chip { background: var(--ink); color: #fff; padding: 8px 14px; clip-path: polygon(0 6%, 100% 0, 97% 100%, 3% 94%); }
+.chip-score { font: 400 .95rem var(--loud); color: var(--yel); }
+#rules-btn { background: #fff; padding: 0 14px; clip-path: polygon(4% 0, 100% 8%, 97% 100%, 0 92%); }
+
+#tray { gap: 6px; }
+#tray i { border: 3px dashed rgba(27,17,71,.45); border-radius: 12px; margin: 2px 4px; }
+#tray span { display: none; }
+.is-macke #tray i { border-color: rgba(255,255,255,.5); }
+
+/* Meldung als Sprechblase */
+#message { position: relative; align-self: center; background: #fff; border: 3.5px solid var(--ink); border-radius: 24px; padding: 0 18px; max-width: 100%; margin: 14px 0 12px; line-height: 1.2; }
+#message::before { content: ""; position: absolute; top: -17px; left: 34px; width: 22px; height: 17px; background: var(--ink); clip-path: polygon(20% 0, 100% 100%, 0 100%); }
+#message::after { content: ""; position: absolute; top: -8px; left: 38px; width: 14px; height: 11px; background: #fff; clip-path: polygon(15% 0, 100% 100%, 0 100%); }
+#message.danger { background: var(--pink); color: #fff; }
+#message.danger::after { background: var(--pink); }
+#message:empty { visibility: hidden; }
+
+#stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.stat-box { display: flex; justify-content: space-between; align-items: baseline; padding: 0 10px; }
+.stat-box span:last-child { font: 400 1.35rem/1.2 var(--loud); }
+.is-macke #stats { color: #fff; }
+
+#winner h1 { font-size: clamp(2.4rem, 14vw, 4.4rem); }
+#winner-score { font: 400 1.5rem var(--loud); margin-top: 16px; }
+#rules { background: #fff; color: var(--ink); clip-path: polygon(0 1%, 100% 0, 99% 99%, 1% 100%); }
+#rules p { font-weight: 500; }
+#rules p b { font-weight: 700; }
+#rules::backdrop { background: rgba(27,17,71,.75); }
+#rules h2 { font: 400 2rem var(--loud); color: var(--pink); }
+#rules td { border-bottom: 3px dotted var(--ink); }
+#rules td:last-child { font: 400 1.05rem var(--loud); }
+@media (max-height: 640px) {
+  #active-player { height: 70px; padding: 8px 18px; } #active-player .score { font-size: 2rem; }
+  .btn { min-height: 52px; } #message { margin: 10px 0 6px; padding: 0 16px; }
+}
