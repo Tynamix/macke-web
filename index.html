@@ -11,7 +11,7 @@
       document.body.innerHTML = '<div style="padding:20px;color:#fff;background:#111;"><h1>Fehler</h1><p>' + msg + ' (Zeile ' + line + ')</p></div>';
     };
   </script>
-  <link rel="stylesheet" href="style.css?v=20" />
+  <link rel="stylesheet" href="style.css?v=21" />
   <script>
     // Stil bestimmen: ?stil=… in der Adresse, sonst die letzte Wahl, sonst Casino
     (function () {
@@ -22,7 +22,7 @@
       if (!ok(name)) name = "casino";
       window.MackeStil = { name: name };
       document.querySelector('meta[name="theme-color"]').content = farben[name];
-      document.write('<link rel="stylesheet" href="stile/' + name + '/style.css?v=20" />');
+      document.write('<link rel="stylesheet" href="stile/' + name + '/style.css?v=21" />');
     })();
   </script>
 </head>
@@ -106,8 +106,8 @@
     <button class="btn primary" data-close>Alles klar</button>
   </dialog>
 
-  <script src="dice3d.js?v=20"></script>
-  <script>document.write('<script src="stile/' + window.MackeStil.name + '/skin.js?v=20"><\/script>');</script>
-  <script src="game.js?v=20"></script>
+  <script src="dice3d.js?v=21"></script>
+  <script>document.write('<script src="stile/' + window.MackeStil.name + '/skin.js?v=21"><\/script>');</script>
+  <script src="game.js?v=21"></script>
 </body>
 </html>

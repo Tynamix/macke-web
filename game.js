@@ -79,7 +79,32 @@
     $message.className = "";
   }
 
+  // Handy-Tastatur: Chrome schiebt ein verdecktes Eingabefeld selbst ins Bild, Firefox nicht.
+  // Dann rückt hier die ganze Seite hoch, möglichst so weit, dass auch „Spiel starten“ zu sehen ist.
+  let lift = 0;
+  function setLift(px) {
+    if (px === lift) return;
+    lift = px;
+    document.body.classList.toggle("lifted", px > 0);
+    document.body.style.setProperty("--lift", `${-px}px`);
+  }
+  function liftForKeyboard() {
+    const view = window.visualViewport;
+    const input = document.activeElement;
+    if (!view || view.scale > 1.01 || !input || !input.matches(".player-name")) return setLift(0);
+    // Lage ohne die eigene Verschiebung
+    const box = input.getBoundingClientRect();
+    const top = box.top + lift;
+    const bottom = box.bottom + lift;
+    const viewBottom = view.offsetTop + view.height;
+    if (bottom <= viewBottom) return setLift(0);
+    const all = $startGame.getBoundingClientRect().bottom + lift + 14 - viewBottom;
+    const most = top - 12 - view.offsetTop;
+    setLift(Math.round(Math.max(bottom + 8 - viewBottom, Math.min(all, most))));
+  }
+
   function switchScreen(name) {
+    setLift(0);
     [$setup, $game, $winner].forEach((s) => s.classList.remove("active"));
     if (name === "setup") $setup.classList.add("active");
     if (name === "game") $game.classList.add("active");
@@ -168,8 +193,9 @@
       engine.setStage({ arena: $diceContainer.getBoundingClientRect(), tray: $tray.getBoundingClientRect() });
       renderDice();
     } else {
-      const el = screen === "setup" ? $hero : $winnerStage;
-      engine.setStage({ arena: el.getBoundingClientRect(), maxDie: 66 });
+      const box = (screen === "setup" ? $hero : $winnerStage).getBoundingClientRect();
+      // Die Leinwand rückt mit hoch, also zählt die Lage ohne Verschiebung
+      engine.setStage({ arena: new DOMRect(box.x, box.y + lift, box.width, box.height), maxDie: 66 });
       throwFree(screen === "winner" ? [1, 1, 1, 1, 1, 1] : null);
     }
   }
@@ -811,6 +837,20 @@
   $playersSetup.addEventListener("keydown", (e) => {
     if (e.key === "Enter") setupGame();
   });
+
+  // Kurz warten: Erst darf der Browser selbst scrollen, und ein Tipp auf einen Knopf
+  // soll noch treffen, bevor die Seite nach dem Verlassen des Felds zurückrutscht
+  let liftTimer = 0;
+  const liftSoon = () => {
+    clearTimeout(liftTimer);
+    liftTimer = setTimeout(liftForKeyboard, 120);
+  };
+  $playersSetup.addEventListener("focusin", liftSoon);
+  $playersSetup.addEventListener("focusout", liftSoon);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", liftSoon);
+    window.visualViewport.addEventListener("scroll", liftSoon);
+  }
 
   // Wischen nach oben wirft, Tippen während des Wurfs spult vor
   let swipe = null;
