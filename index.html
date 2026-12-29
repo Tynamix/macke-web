@@ -11,7 +11,7 @@
       document.body.innerHTML = '<div style="padding:20px;color:#fff;background:#111;"><h1>Fehler</h1><p>' + msg + ' (Zeile ' + line + ')</p></div>';
     };
   </script>
-  <link rel="stylesheet" href="style.css?v=22" />
+  <link rel="stylesheet" href="style.css?v=23" />
   <script>
     // Stil bestimmen: ?stil=… in der Adresse, sonst die letzte Wahl, sonst Casino
     (function () {
@@ -22,7 +22,7 @@
       if (!ok(name)) name = "casino";
       window.MackeStil = { name: name };
       document.querySelector('meta[name="theme-color"]').content = farben[name];
-      document.write('<link rel="stylesheet" href="stile/' + name + '/style.css?v=22" />');
+      document.write('<link rel="stylesheet" href="stile/' + name + '/style.css?v=23" />');
     })();
   </script>
 </head>
@@ -58,7 +58,7 @@
         <div id="active-player" class="score-card active"></div>
         <div class="others">
           <div id="players-list" class="player-chips"></div>
-          <button id="rules-btn" type="button">Regeln</button>
+          <button id="rules-btn" type="button">Menü</button>
         </div>
       </div>
 
@@ -92,7 +92,7 @@
     </section>
   </main>
 
-  <dialog id="rules" aria-label="Regeln">
+  <dialog id="rules" aria-label="Regeln und Menü">
     <h2>Regeln</h2>
     <table>
       <tr><td>Eine 1</td><td>100</td></tr>
@@ -104,10 +104,11 @@
     <p><b>Macke:</b> Zählt in einem Wurf nichts, sind die Punkte der Runde weg.</p>
     <p><b>Alle sechs raus:</b> Du würfelst mit sechs neuen weiter.</p>
     <button class="btn primary" data-close>Alles klar</button>
+    <button id="quit-btn" type="button">Spiel beenden</button>
   </dialog>
 
-  <script src="dice3d.js?v=22"></script>
-  <script>document.write('<script src="stile/' + window.MackeStil.name + '/skin.js?v=22"><\/script>');</script>
-  <script src="game.js?v=22"></script>
+  <script src="dice3d.js?v=23"></script>
+  <script>document.write('<script src="stile/' + window.MackeStil.name + '/skin.js?v=23"><\/script>');</script>
+  <script src="game.js?v=23"></script>
 </body>
 </html>

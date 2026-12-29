@@ -66,6 +66,8 @@ h1, h2, p { margin: 0; }
 #rules td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 #rules p { margin-bottom: 10px; line-height: 1.45; }
 #rules .btn { width: 100%; margin-top: 8px; }
+#quit-btn { display: block; width: 100%; min-height: 44px; margin-top: 6px; text-decoration: underline; text-underline-offset: 4px; }
+#quit-btn.armed { font-weight: 700; }
 
 /* Computer-Zeichen, ohne Emoji */
 .bot { display: inline-block; flex: none; width: 1.05em; height: .8em; border-radius: .22em; background: currentColor; vertical-align: -.05em; margin-right: .4em;

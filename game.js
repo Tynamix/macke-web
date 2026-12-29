@@ -385,6 +385,7 @@
     updateStats();
     validateSelection();
     setControls();
+    saveGame();
   }
 
   function validateSelection() {
@@ -445,6 +446,7 @@
     });
 
     nextRoll = null;
+    saveGame();
     renderDice();
     if (allSix) {
       showMessage("Alle sechs! Du würfelst mit 6 neuen weiter.", "success");
@@ -529,24 +531,26 @@
     state.turnEnding = true;
     setControls();
     state.totalScores[state.currentPlayerIndex] += state.roundScore;
+    saveGame();
     showMessage(`${state.players[state.currentPlayerIndex]} schreibt ${fmt(state.roundScore)} Punkte auf.`, "success");
     renderDice();
     updateScoreboard();
     hook("onBank", state.roundScore);
 
     if (state.totalScores[state.currentPlayerIndex] >= WIN_SCORE) {
-      setTimeout(endGame, 1100);
+      later(endGame, 1100);
       return;
     }
 
-    setTimeout(nextTurn, 1200);
+    later(nextTurn, 1200);
   }
 
   function endMackeTurn() {
     state.turnEnding = true;
+    saveGame();
     setControls();
     showMessage(`${state.players[state.currentPlayerIndex]} geht leer aus.`, "danger");
-    setTimeout(nextTurn, 600);
+    later(nextTurn, 600);
   }
 
   function startHint() {
@@ -570,6 +574,7 @@
     state.isMacke = false;
     state.hasFrozen = false;
     state.turnEnding = false;
+    saveGame();
     clearMessage();
 
     renderDice();
@@ -590,6 +595,117 @@
     hook("onWin");
   }
 
+  // Läuft nur ab, wenn derselbe Zug dann noch aktuell ist (nicht nach „Spiel beenden“)
+  function later(fn, ms) {
+    const turn = turnId;
+    setTimeout(() => {
+      if (turn === turnId) fn();
+    }, ms);
+  }
+
+  // ========== SPIELSTAND ==========
+  // Liegt im Browser und überlebt Neuladen und Schließen. Gespeichert wird nach jedem Schritt,
+  // ein Wurf schon beim Loswürfeln: Neuladen macht so keine Macke ungeschehen.
+  const GAME_KEY = "macke-spiel";
+  const SETUP_KEY = "macke-setup";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(GAME_KEY, JSON.stringify({
+        v: 1,
+        players: state.players,
+        playerTypes: state.playerTypes,
+        current: state.currentPlayerIndex,
+        totalScores: state.totalScores,
+        roundScore: state.roundScore,
+        dice: state.dice.map((d) => d.value),
+        selected: Array.from(state.selectedDice),
+        frozen: Array.from(state.frozenDice),
+        hasFrozen: state.hasFrozen,
+        turnEnding: state.turnEnding,
+      }));
+    } catch (e) { /* privat: ohne Merken */ }
+  }
+
+  function dropGame() {
+    try { localStorage.removeItem(GAME_KEY); } catch (e) { /* war auch nichts gespeichert */ }
+  }
+
+  // Nur ein vollständig stimmiger Spielstand zählt, sonst null
+  function loadGame() {
+    try {
+      const g = JSON.parse(localStorage.getItem(GAME_KEY));
+      const n = g.players.length;
+      const points = (x) => Number.isInteger(x) && x >= 0;
+      const places = (list) => Array.isArray(list) && list.every((i) => points(i) && i < g.dice.length);
+      const ok = g.v === 1 &&
+        n >= 2 && n <= 8 && g.players.every((p) => typeof p === "string") &&
+        g.playerTypes.length === n && g.playerTypes.every((t) => t === "human" || t === "computer") &&
+        points(g.current) && g.current < n &&
+        g.totalScores.length === n && g.totalScores.every(points) && points(g.roundScore) &&
+        (g.dice.length === 0 || g.dice.length === DICE_COUNT) && g.dice.every((d) => points(d) && d >= 1 && d <= 6) &&
+        places(g.selected) && places(g.frozen) && !g.selected.some((i) => g.frozen.includes(i));
+      return ok ? g : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Macht dort weiter, wo die Seite verlassen wurde. false: Es gibt nichts fortzusetzen.
+  function resumeGame() {
+    const g = loadGame();
+    if (!g) return false;
+    const computer = g.playerTypes[g.current] === "computer";
+    state.players = g.players;
+    state.playerTypes = g.playerTypes;
+    state.currentPlayerIndex = g.current;
+    state.totalScores = g.totalScores;
+    state.roundScore = g.roundScore;
+    state.dice = g.dice.map((value) => ({ value, rolling: false }));
+    state.frozenDice = new Set(g.frozen);
+    state.hasRolled = g.dice.length > 0;
+    state.hasFrozen = !!g.hasFrozen;
+    state.canBank = state.hasFrozen;
+    state.turnEnding = !!g.turnEnding;
+
+    switchScreen("game");
+    // Schon aufgeschrieben oder weitergegeben: gleich zum nächsten Zug oder zum Sieg
+    if (state.turnEnding) {
+      if (state.totalScores[state.currentPlayerIndex] >= WIN_SCORE) endGame();
+      else nextTurn();
+      return true;
+    }
+    updateScoreboard();
+    updateStats();
+    setControls();
+    if (!state.hasRolled) startHint();
+    if (!state.hasRolled || state.hasFrozen) {
+      scheduleComputerAction();
+      return true;
+    }
+    evaluateRoll();
+    if (!computer && !state.isMacke && g.selected.length) {
+      state.selectedDice = new Set(g.selected);
+      renderDice();
+      updateStats();
+      validateSelection();
+      setControls();
+    }
+    return true;
+  }
+
+  // Zurück zum Startbildschirm, mit denselben Mitspielenden
+  function quitGame() {
+    turnId++;
+    dropGame();
+    state.isRolling = false;
+    $game.classList.remove("is-macke");
+    hook("onNewGame");
+    fillSetup(state.players.map((name, i) => ({ name, type: state.playerTypes[i] })));
+    saveSetup();
+    switchScreen("setup");
+  }
+
   // ========== COMPUTER AI ==========
 
   function isComputerTurn() {
@@ -599,7 +715,7 @@
   function scheduleComputerAction() {
     if (!isComputerTurn() || state.gameOver || state.isRolling || state.computerThinking) return;
     state.computerThinking = true;
-    setTimeout(() => {
+    later(() => {
       computerTurnStep();
       state.computerThinking = false;
     }, 1100);
@@ -620,6 +736,12 @@
       return;
     }
 
+    // Fortgesetztes Spiel: rausgelegt war schon, nur die Entscheidung fehlt noch
+    if (state.hasFrozen) {
+      bankOrRoll();
+      return;
+    }
+
     // After a roll: decide what to do
     const choice = chooseBestComputerMove();
     if (!choice || choice.score === 0) {
@@ -635,20 +757,23 @@
 
     showMessage(`${state.players[state.currentPlayerIndex]} nimmt ${fmt(choice.score)}.`, "info");
 
-    setTimeout(() => {
+    later(() => {
       if (!isComputerTurn() || state.gameOver) return;
       freezeSelection();
+      saveGame();
       setControls();
-
-      // Decide: bank or roll again?
-      if (shouldBank()) {
-        showMessage(`${state.players[state.currentPlayerIndex]} hört bei ${fmt(state.roundScore)} auf.`, "success");
-        setTimeout(() => bankScore(), 800);
-      } else {
-        showMessage(`${state.players[state.currentPlayerIndex]} würfelt weiter.`, "info");
-        setTimeout(() => rollDice(), 800);
-      }
+      bankOrRoll();
     }, 900);
+  }
+
+  function bankOrRoll() {
+    if (shouldBank()) {
+      showMessage(`${state.players[state.currentPlayerIndex]} hört bei ${fmt(state.roundScore)} auf.`, "success");
+      later(() => bankScore(), 800);
+    } else {
+      showMessage(`${state.players[state.currentPlayerIndex]} würfelt weiter.`, "info");
+      later(() => rollDice(), 800);
+    }
   }
 
   // Returns the best subset of currently available dice indices for the computer.
@@ -756,6 +881,7 @@
       $remove.addEventListener("click", () => {
         row.remove();
         updatePlaceholders();
+        saveSetup();
       });
     }
     $playersSetup.appendChild(row);
@@ -777,6 +903,29 @@
         input.placeholder = `Spieler ${humanCount}`;
       }
     });
+  }
+
+  // Die Besetzung auf dem Startbildschirm übersteht Neuladen und Stilwechsel, solange der Tab offen ist
+  function saveSetup() {
+    const rows = Array.from($playersSetup.children).map((row) => ({ type: row.dataset.type, name: row.querySelector(".player-name").value }));
+    try { sessionStorage.setItem(SETUP_KEY, JSON.stringify(rows)); } catch (e) { /* privat: ohne Merken */ }
+  }
+
+  function fillSetup(rows) {
+    $playersSetup.innerHTML = "";
+    rows.forEach((r) => {
+      addPlayerRow(r.type === "computer" ? "computer" : "human");
+      const input = $playersSetup.lastElementChild.querySelector(".player-name");
+      const name = String(r.name || "").slice(0, 20);
+      input.value = name === input.placeholder ? "" : name; // „Spieler 1“ bleibt Platzhalter
+    });
+  }
+
+  function restoreSetup() {
+    try {
+      const rows = JSON.parse(sessionStorage.getItem(SETUP_KEY));
+      if (Array.isArray(rows) && rows.length) fillSetup(rows);
+    } catch (e) { /* dann eben die Standardbesetzung */ }
   }
 
   function setupGame() {
@@ -821,6 +970,7 @@
     state.turnEnding = false;
 
     state.isRolling = false;
+    saveGame();
     switchScreen("game");
     updateScoreboard();
     updateStats();
@@ -836,19 +986,22 @@
   // Initial single human player row
   addPlayerRow("human");
 
-  $addPlayer.addEventListener("click", () => addPlayerRow("human"));
-  $addComputer.addEventListener("click", () => addPlayerRow("computer"));
+  $addPlayer.addEventListener("click", () => { addPlayerRow("human"); saveSetup(); });
+  $addComputer.addEventListener("click", () => { addPlayerRow("computer"); saveSetup(); });
   $startGame.addEventListener("click", setupGame);
   $rollBtn.addEventListener("click", () => rollDice());
   $bankBtn.addEventListener("click", bankScore);
   $newGame.addEventListener("click", () => {
+    dropGame();
     // Reset setup screen to single empty human player
     $playersSetup.innerHTML = "";
     addPlayerRow("human");
+    saveSetup();
     $setupError.textContent = "";
     switchScreen("setup");
   });
 
+  $playersSetup.addEventListener("input", saveSetup);
   $playersSetup.addEventListener("keydown", (e) => {
     if (e.key === "Enter") setupGame();
   });
@@ -900,6 +1053,18 @@
   $rules.addEventListener("click", (e) => {
     if (e.target === $rules || e.target.closest("[data-close]")) $rules.close();
   });
+  // Beenden löscht den Spielstand, deshalb zweimal tippen
+  const $quit = document.getElementById("quit-btn");
+  const armQuit = (on) => {
+    $quit.classList.toggle("armed", on);
+    $quit.textContent = on ? "Wirklich? Der Spielstand ist dann weg." : "Spiel beenden";
+  };
+  $quit.addEventListener("click", () => {
+    if (!$quit.classList.contains("armed")) return armQuit(true);
+    $rules.close();
+    quitGame();
+  });
+  $rules.addEventListener("close", () => armQuit(false));
 
   // Neu ausrichten, sobald sich Größe oder Lage wirklich geändert haben. Auf resize allein ist kein Verlass:
   // Beim Schließen der Tastatur kommt es auf dem iPad zu früh oder gar nicht.
@@ -918,36 +1083,30 @@
 
   // ---------- Stil wählen ----------
   // Ein Stil bringt eigene Dateien mit, deshalb lädt die Seite neu. Die Mitspielenden bleiben dabei erhalten.
-  const SETUP_KEY = "macke-setup";
   const $styles = document.getElementById("styles");
   $styles.querySelectorAll("button").forEach(($b) => {
     $b.setAttribute("aria-pressed", String($b.dataset.stil === stil.name));
     $b.addEventListener("click", () => {
       if ($b.dataset.stil === stil.name) return;
-      const rows = Array.from($playersSetup.children).map((row) => ({ type: row.dataset.type, name: row.querySelector(".player-name").value }));
+      saveSetup();
       try {
         localStorage.setItem("macke-stil", $b.dataset.stil);
-        sessionStorage.setItem(SETUP_KEY, JSON.stringify(rows));
       } catch (e) { /* ohne Speicher reicht die Adresse */ }
       location.replace(`${location.pathname}?stil=${$b.dataset.stil}`);
     });
   });
-  function restoreSetup() {
-    try {
-      const rows = JSON.parse(sessionStorage.getItem(SETUP_KEY));
-      sessionStorage.removeItem(SETUP_KEY);
-      if (!Array.isArray(rows) || !rows.length) return;
-      $playersSetup.innerHTML = "";
-      rows.forEach((r) => {
-        addPlayerRow(r.type === "computer" ? "computer" : "human");
-        $playersSetup.lastElementChild.querySelector(".player-name").value = String(r.name || "").slice(0, 20);
-      });
-    } catch (e) { /* dann eben die Standardbesetzung */ }
-  }
   restoreSetup();
   if (window.Dice3D && stil.name) window.Dice3D.Snd.load(`stile/${stil.name}/klang.wav?v=2`, skin.klang);
 
-  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => switchScreen("setup"));
+  // Sofort fortsetzen, damit der Startbildschirm nicht aufblitzt
+  let resumed = false;
+  try {
+    resumed = resumeGame();
+  } catch (e) {
+    console.error("Spielstand nicht fortsetzbar:", e);
+    dropGame();
+  }
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => (resumed ? layoutStage() : switchScreen("setup")));
 
   // Debug API for testing
   window.MackeGame = {

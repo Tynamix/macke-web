@@ -30,6 +30,8 @@ Guidance for AI coding agents working in this repository.
 - All user-facing strings are German; keep it that way.
 - DOM references use `$` prefix variables; mutations go through small helper functions (`renderDice`, `updateScoreboard`, `updateStats`, `setControls`) — call these after state changes rather than touching the DOM ad hoc.
 - The dice are drawn on the `#gl` canvas. The `.die-wrapper` buttons above them are invisible tap targets that the engine positions; keep them for touch and keyboard use.
+- The running game is stored in `localStorage` (`macke-spiel`) and resumed by `resumeGame()`. Call `saveGame()` after every new state change; a roll is saved the moment it starts, so reloading cannot undo a bust. When the stored fields change, bump `v` there and in `loadGame()`. The setup rows live in `sessionStorage` (`macke-setup`).
+- Use `later()` instead of `setTimeout` for anything that continues a turn; it is dropped when the player ends the game.
 - The game decides the numbers, the engine only animates towards them. Never read a result from the physics.
 - Sounds: `Snd.play(name, { v, rate, at })` plays a random slice listed in `MackeSkin.klang` and returns `false` if the file is not loaded; then play a `Snd.tone`/`Snd.noise` substitute. Use `Snd.hit` for dice impacts; it limits how many play per roll. Overall volume is `LAUTSTAERKE` in `dice3d.js`. The recordings were generated with ElevenLabs.
 - No external requests at runtime: fonts and sounds are always local files.
