@@ -14,7 +14,7 @@ Guidance for AI coding agents working in this repository.
 - `dice3d.js` — WebGL2 dice engine (precomputed rigid-body physics, shading, particles) and the audio helper `Snd`. Without WebGL the game falls back to a simple display.
 - `style.css` — layout only, shared by all styles.
 - `stile/<name>/` — one folder per visual style (`lack`, `comic`, `gummi`, `casino`): `style.css` (look, fonts), `skin.js` (`window.MackeSkin`: shaders, physics tuning, effect hooks), `klang.wav` (sound sprite), `fonts/` (local fonts with licenses).
-- The style comes from `?stil=<name>`, else the last choice (`localStorage` key `macke-stil`), else `lack`. An inline script in `index.html` loads the matching files. A new style must be added to its color list there and to the `#styles` buttons.
+- The style comes from `?stil=<name>`, else the last choice (`localStorage` key `macke-stil`), else `casino`. An inline script in `index.html` loads the matching files. A new style must be added to its color list there and to the `#styles` buttons.
 
 ## Running & testing
 

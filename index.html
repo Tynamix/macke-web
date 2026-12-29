@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#6d0713" />
+  <meta name="theme-color" content="#06281f" />
   <title>Macke – 10.000</title>
   <script>
     window.onerror = function(msg, url, line) {
@@ -13,13 +13,13 @@
   </script>
   <link rel="stylesheet" href="style.css?v=20" />
   <script>
-    // Stil bestimmen: ?stil=… in der Adresse, sonst die letzte Wahl, sonst Lack
+    // Stil bestimmen: ?stil=… in der Adresse, sonst die letzte Wahl, sonst Casino
     (function () {
       var farben = { lack: "#6d0713", comic: "#ffcf1f", gummi: "#eef3f7", casino: "#06281f" };
       var ok = function (s) { return Object.prototype.hasOwnProperty.call(farben, s); };
       var name = new URLSearchParams(location.search).get("stil");
       try { if (ok(name)) localStorage.setItem("macke-stil", name); else name = localStorage.getItem("macke-stil"); } catch (e) { /* privat: ohne Merken */ }
-      if (!ok(name)) name = "lack";
+      if (!ok(name)) name = "casino";
       window.MackeStil = { name: name };
       document.querySelector('meta[name="theme-color"]').content = farben[name];
       document.write('<link rel="stylesheet" href="stile/' + name + '/style.css?v=20" />');
@@ -39,10 +39,10 @@
       <div id="hero" title="Tippen zum Würfeln"></div>
       <p id="styles-label">Design wählen</p>
       <div id="styles" role="group" aria-labelledby="styles-label">
+        <button type="button" class="btn secondary" data-stil="casino" style="--die:#0f7a4c;--pip:#ffe9b0"><i></i>Casino</button>
         <button type="button" class="btn secondary" data-stil="lack" style="--die:#c9152b;--pip:#fff"><i></i>Lack</button>
         <button type="button" class="btn secondary" data-stil="comic" style="--die:#ffcf1f;--pip:#1b1340"><i></i>Comic</button>
         <button type="button" class="btn secondary" data-stil="gummi" style="--die:#8a3fd1;--pip:#fff"><i></i>Gummi</button>
-        <button type="button" class="btn secondary" data-stil="casino" style="--die:#0f7a4c;--pip:#ffe9b0"><i></i>Casino</button>
       </div>
       <div id="players-setup"></div>
       <div class="setup-actions">
